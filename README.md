@@ -7,16 +7,17 @@ that shares this checkout on `/home` can use it. The model is
 
 ## Score a text
 
-From any node, with the server running on `gpu-1`:
+From any node, with the server running on `gpu-1` (192.0.2.1). Use the address,
+because some nodes and containers do not know the name `gpu-1`.
 
 ```tcsh
 cd ~/editlens-server
-uv run editlens score --url http://gpu-1:8100 first.txt second.txt
+uv run editlens score --url http://192.0.2.1:8100 first.txt second.txt
 ```
 
 You can also pipe one text to stdin. Add `--json` for raw results.
 
-**Read `http://gpu-1:8100/` before you use a score** (browser or `curl`). It
+**Read `http://192.0.2.1:8100/` before you use a score** (browser or `curl`). It
 explains the 0 (human) to 1 (fully AI) scale and its limits. A score is not
 proof of authorship, and Pangram published no decision threshold.
 
@@ -61,7 +62,7 @@ total. It needs the key from `.editlens-key`, which the first server start
 creates. Keep that file private.
 
 ```tcsh
-sed 's/^/Authorization: Bearer /' .editlens-key | curl -sS -H @- -H 'Content-Type: application/json' -d '["Your text"]' http://gpu-1:8100/score
+sed 's/^/Authorization: Bearer /' .editlens-key | curl -sS -H @- -H 'Content-Type: application/json' -d '["Your text"]' http://192.0.2.1:8100/score
 ```
 
 The response has `about`, a one-line reminder of what a score means, and
@@ -97,11 +98,17 @@ RTX 3090 with 400 upstream test texts, against Pangram's published scores:
 
 ## Troubleshooting
 
-- **Connection times out from another node.** If `curl http://gpu-1:8100/health`
-  works on `gpu-1` itself, its firewall blocks the port. Ask an admin to run
-  `sudo firewall-cmd --add-port=8100/tcp` there. Without an admin, run
-  `ssh -N -L 8100:localhost:8100 gpu-1` on your node and use
-  `--url http://localhost:8100`.
+- **"No route to host" or "Cannot score" from another node.** The firewall on
+  `gpu-1` blocks the port. Ask an admin to run these commands on `gpu-1`. The
+  second one keeps the rule after a reboot.
+
+  ```tcsh
+  sudo firewall-cmd --add-rich-rule='rule family="ipv4" source address="192.0.2.0/24" port port="8100" protocol="tcp" accept'
+  sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.0.2.0/24" port port="8100" protocol="tcp" accept'
+  ```
+
+  Without an admin, keep `ssh -N -L 8100:localhost:8100 192.0.2.1` open on your
+  node and use `--url http://localhost:8100`.
 - **Download denied.** Check that both approvals belong to the account shown by
   `uv run hf auth whoami`.
 - **HTTP 401.** Use the same checkout and account as the server.
