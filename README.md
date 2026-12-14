@@ -71,7 +71,7 @@ The response has `about`, a one-line reminder of what a score means, and
 | Field | Meaning |
 | --- | --- |
 | `score` | `(p1 + 2*p2 + 3*p3) / 3`, from 0 to 1 |
-| `meaning` | Most likely amount of AI editing, in words |
+| `meaning` | Most likely amount of AI editing, in words. If `probabilities` are spread out, rely on `score` |
 | `cautions` | Reasons to trust this score less, such as a short text |
 | `bucket` | `meaning` as a number: 0 little or no AI editing to 3 fully AI |
 | `probabilities` | Probability of each bucket |
@@ -80,6 +80,37 @@ The response has `about`, a one-line reminder of what a score means, and
 
 The server logs the client address, text count, word count and time of each
 scored request. It never logs the text or the key.
+
+## Use it from a dev container
+
+A container on the default Docker network has neither this checkout nor the
+key. These steps also pass the `gpu-1` firewall, because they use SSH. The
+examples use `gpu-6` and the container user `vscode`.
+
+1. On `gpu-6`, outside the container, keep a tunnel open in tmux.
+   `172.17.0.1` is the host as seen from its containers.
+
+```tcsh
+tmux new -s editlens-tunnel
+ssh -N -L 172.17.0.1:8100:localhost:8100 192.0.2.1
+```
+
+2. On `gpu-6`, outside the container, copy the key in. Replace `CONTAINER` with
+   the name from `docker ps`. Repeat this after you rebuild the container.
+
+```tcsh
+docker exec -i -u vscode CONTAINER sh -c 'umask 077; cat > ~/.editlens-key' < ~/editlens-server/.editlens-key
+```
+
+3. Inside the container, in bash, check the connection and score a file:
+
+```bash
+curl http://172.17.0.1:8100/health
+F=/workspace/README.md
+python3 -c 'import json,sys; print(json.dumps([open(sys.argv[1]).read()]))' $F | curl -sS -H @<(echo "Authorization: Bearer $(cat ~/.editlens-key)") -H 'Content-Type: application/json' --data-binary @- http://172.17.0.1:8100/score | python3 -m json.tool
+```
+
+"Connection refused" means that the tunnel is closed.
 
 ## Precision
 
