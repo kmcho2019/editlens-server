@@ -7,11 +7,13 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from dataclasses import asdict, dataclass
+from time import perf_counter
 
 from aiohttp import web
 
 from . import MAX_CHARS, MAX_TEXTS
-from .model import Result, Scorer
+from .model import Scorer
+from .results import GUIDE, Result, explain
 
 logger = logging.getLogger("editlens.server")
 
@@ -81,6 +83,9 @@ def application(scorer: Scorer, key: str) -> web.Application:
         with suppress(asyncio.CancelledError):
             await task
 
+    async def guide(request: web.Request) -> web.Response:
+        return web.Response(text=GUIDE)
+
     async def health(request: web.Request) -> web.Response:
         return web.json_response({"status": "ok"})
 
@@ -95,6 +100,7 @@ def application(scorer: Scorer, key: str) -> web.Application:
             or "Content-Encoding" in request.headers
         ):
             raise web.HTTPUnsupportedMediaType()
+        start = perf_counter()
         job = Job(
             parse_texts(await request.read()),
             asyncio.get_running_loop().create_future(),
@@ -103,7 +109,15 @@ def application(scorer: Scorer, key: str) -> web.Application:
             queue.put_nowait(job)
         except asyncio.QueueFull:
             raise web.HTTPServiceUnavailable(text="Queue full. Retry later.") from None
-        return web.json_response([asdict(result) for result in await job.reply])
+        results = await job.reply
+        logger.info(
+            "%s scored %d texts, %d words in %.0f ms",
+            request.remote,
+            len(results),
+            sum(result.word_count for result in results),
+            1000 * (perf_counter() - start),
+        )
+        return web.json_response(asdict(explain(results)))
 
     # Malformed HTTP can otherwise put raw request bytes in protocol logs.
     http_logger = logging.getLogger("editlens.http")
@@ -117,6 +131,7 @@ def application(scorer: Scorer, key: str) -> web.Application:
         },
     )
     app.cleanup_ctx.append(lifetime)
+    app.router.add_get("/", guide)
     app.router.add_get("/health", health)
     app.router.add_post("/score", score)
     return app

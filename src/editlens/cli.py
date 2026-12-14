@@ -3,12 +3,15 @@
 import argparse
 import asyncio
 import json
+import logging
 import os
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 from . import MAX_CHARS, MAX_TEXTS
 from .key import KEY_PATH, ensure_key, read_key
+from .results import Explained, Response
 
 
 def read_texts(files: list[str]) -> list[str]:
@@ -30,7 +33,7 @@ def read_texts(files: list[str]) -> list[str]:
     return texts
 
 
-async def score(url: str, texts: list[str]) -> None:
+async def score(url: str, texts: list[str]) -> Response:
     from aiohttp import ClientError, ClientSession
 
     async with ClientSession() as session:
@@ -46,9 +49,21 @@ async def score(url: str, texts: list[str]) -> None:
             ) as response:
                 if response.status != 200:
                     raise SystemExit(f"Scoring failed (HTTP {response.status}).")
-                print(json.dumps(await response.json()))
+                body = await response.json()
+                return Response(
+                    body["about"], [Explained(**item) for item in body["results"]]
+                )
         except (ClientError, TimeoutError, ValueError):
             raise SystemExit("Cannot score. Check the URL and server health.") from None
+
+
+def print_response(files: list[str], response: Response) -> None:
+    for name, result in zip(files or ["-"], response.results, strict=True):
+        print(f"{'stdin' if name == '-' else name}: {result.score:.3f}")
+        print(f"  Most likely: {result.meaning}")
+        for caution in result.cautions:
+            print(f"  Caution: {caution}")
+    print(f"\n{response.about}")
 
 
 def main() -> None:
@@ -57,6 +72,7 @@ def main() -> None:
     commands.add_parser("download", help="Cache both pinned checkpoints")
     client = commands.add_parser("score", help="Score UTF-8 files or stdin")
     client.add_argument("--url", required=True)
+    client.add_argument("--json", action="store_true", help="Print raw results")
     client.add_argument("files", nargs="*", metavar="FILE")
     serve = commands.add_parser("serve", help="Serve scores on the current node")
     serve.add_argument("--port", type=int, required=True)
@@ -68,7 +84,11 @@ def main() -> None:
         )
     args = parser.parse_args()
     if args.command == "score":
-        asyncio.run(score(args.url, read_texts(args.files)))
+        response = asyncio.run(score(args.url, read_texts(args.files)))
+        if args.json:
+            print(json.dumps(asdict(response)))
+        else:
+            print_response(args.files, response)
         return
     if args.command == "download":
         from .checkpoints import ADAPTER, BASE
@@ -108,4 +128,5 @@ def main() -> None:
 
     scorer = load(base, adapter, Precision(args.precision), device)
     app = application(scorer, ensure_key(KEY_PATH))
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     web.run_app(app, host="0.0.0.0", port=args.port, access_log=None)

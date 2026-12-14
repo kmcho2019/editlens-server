@@ -17,6 +17,7 @@ from transformers import (
 )
 
 from .preprocess import clean_text, count_words
+from .results import Result
 
 MAX_LENGTH = 1024
 TOKEN_BUDGET = 4096
@@ -37,15 +38,6 @@ class NormedLinear(nn.Module):
 
     def forward(self, hidden: Tensor) -> Tensor:
         return self.linear(self.norm(hidden))
-
-
-@dataclass(frozen=True)
-class Result:
-    score: float
-    bucket: int
-    probabilities: list[float]
-    word_count: int
-    truncated: bool
 
 
 def batches(ids: list[list[int]]) -> Iterator[list[int]]:

@@ -17,6 +17,7 @@ from torch import Tensor, nn
 
 from editlens.key import KEY_PATH, ensure_key, read_key
 from editlens.model import Scorer
+from editlens.results import GUIDE, explain
 from editlens.server import Job, application, run_batch
 
 
@@ -36,11 +37,15 @@ def test_publish_once(tmp_path: Path) -> None:
 async def test_auth_and_limits(
     scorer: Scorer, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    caplog.set_level("INFO")
     with TemporaryDirectory(dir=tmp_path) as folder:
         key = ensure_key(Path(folder) / KEY_PATH.name)
         async with TestClient(TestServer(application(scorer, key))) as client:
             health = await client.get("/health")
             assert await health.json() == {"status": "ok"}
+            guide = await client.get("/")
+            assert guide.content_type == "text/plain"
+            assert await guide.text() == GUIDE
             text = "private test document"
             for headers in ({}, {"Authorization": "Bearer wrong"}):
                 response = await client.post("/score", json=[text], headers=headers)
@@ -49,7 +54,8 @@ async def test_auth_and_limits(
             auth = {"Authorization": f"Bearer {key}"}
             response = await client.post("/score", json=[text], headers=auth)
             assert response.status == 200
-            assert await response.json() == [asdict(scorer.score([text])[0])]
+            assert await response.json() == asdict(explain(scorer.score([text])))
+            assert "scored 1 texts, 3 words" in caplog.text
             for data in [[], text, [1], [text, " \t"], [text] * 33, ["x" * 32769]]:
                 response = await client.post("/score", json=data, headers=auth)
                 assert response.status == 400
@@ -91,6 +97,7 @@ async def test_cli(scorer: Scorer, tmp_path: Path) -> None:
                     "score",
                     "--url",
                     url,
+                    "--json",
                     *files,
                     env={**os.environ, "PYTHONPATH": str(root / "src")},
                     cwd=root,
@@ -100,7 +107,7 @@ async def test_cli(scorer: Scorer, tmp_path: Path) -> None:
                 )
                 stdout, stderr = await process.communicate(b"green")
                 assert process.returncode == 0 and not stderr
-                assert json.loads(stdout) == [asdict(r) for r in scorer.score(texts)]
+                assert json.loads(stdout) == asdict(explain(scorer.score(texts)))
 
 
 @pytest.mark.asyncio
