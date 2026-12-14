@@ -1,0 +1,53 @@
+[project]
+name = "editlens"
+version = "0.1.0"
+description = "Run the Pangram EditLens Llama classifier on one GPU"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "accelerate==1.12.0",
+    "aiohttp>=3.13.4,<4",
+    "bitsandbytes==0.49.2",
+    "emoji>=2.10,<3",
+    "huggingface-hub>=0.36.2,<1",
+    "peft==0.18.1",
+    "safetensors>=0.6,<1",
+    "torch==2.6.0+cu124",
+    "transformers==4.57.6",
+]
+
+[project.scripts]
+editlens = "editlens.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10.7,<0.11"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "complexipy",
+    "hypothesis",
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+    "tokenizers",
+    "ty",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
+
+[tool.ruff.lint]
+extend-select = ["I", "C901", "PLR0912", "PLR0913"]
+
+[tool.pytest.ini_options]
+markers = ["gpu: requires EDITLENS_TEST_GPU set to an idle nvidia-smi index"]
+addopts = "--strict-markers"
+asyncio_default_fixture_loop_scope = "function"

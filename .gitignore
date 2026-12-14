@@ -1,0 +1,8 @@
+.venv/
+.work/
+.editlens-key*
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.complexipy_cache/
+.hypothesis/
