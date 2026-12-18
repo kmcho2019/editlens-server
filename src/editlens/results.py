@@ -41,9 +41,11 @@ Cautions
   - Scores are less reliable under 75 words and for languages other than English.
   - The model reads only the first 1,024 tokens (very roughly 750 words).
 
-Score a text from any node that shares the checkout:
+Score files with the client in this server's repository:
 
   uv run editlens score --url http://NODE:PORT FILE...
+
+It needs the server's .editlens-key in the checkout or in ~/.editlens-key.
 
 Model: pangram/editlens_Llama-3.2-3B, non-commercial use only.
 Paper: https://arxiv.org/abs/2510.03154

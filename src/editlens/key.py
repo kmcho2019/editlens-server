@@ -1,4 +1,4 @@
-"""Share one private API key through the editable checkout on NFS."""
+"""Share one private API key through the checkout on NFS or a copy in HOME."""
 
 import os
 import re
@@ -15,7 +15,10 @@ def read_key(path: Path) -> str:
     try:
         info = path.lstat()
     except FileNotFoundError:
-        raise SystemExit("Missing .editlens-key. Start editlens serve first.") from None
+        raise SystemExit(
+            "Missing key. Ask the server owner for .editlens-key and save it as\n"
+            "~/.editlens-key with: sh -c 'umask 077; cat > ~/.editlens-key'"
+        ) from None
     if not S_ISREG(info.st_mode) or S_IMODE(info.st_mode) != 0o600:
         raise SystemExit("Expected .editlens-key to be a regular mode-0600 file.")
     key = path.read_text(encoding="ascii")
@@ -34,3 +37,11 @@ def ensure_key(path: Path) -> str:
             with suppress(FileExistsError):
                 path.hardlink_to(temp.name)
     return read_key(path)
+
+
+def find_key() -> str:
+    """Prefer the server's key in this checkout, then a copy in the home directory."""
+    home_key = Path.home() / KEY_PATH.name
+    return read_key(
+        KEY_PATH if KEY_PATH.exists() or not home_key.exists() else home_key
+    )

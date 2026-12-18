@@ -76,11 +76,37 @@ async def test_auth_and_limits(
         assert key not in caplog.text
 
 
+async def run_cli(
+    root: Path, home: Path, args: list[str], url: str = ""
+) -> tuple[int | None, bytes, bytes]:
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        "import sys; from editlens.cli import main; main(); assert 'torch' not in sys.modules",
+        "score",
+        *args,
+        env={
+            **os.environ,
+            "PYTHONPATH": str(root / "src"),
+            "HOME": str(home),
+            "EDITLENS_URL": url,
+        },
+        cwd=root,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    stdout, stderr = await process.communicate(b"green")
+    return process.returncode, stdout, stderr
+
+
 @pytest.mark.asyncio
 async def test_cli(scorer: Scorer, tmp_path: Path) -> None:
     # Use an isolated editable tree so the real CLI reads a temporary NFS key.
     with TemporaryDirectory(dir=tmp_path) as folder:
         root = Path(folder)
+        home = root / "home"
+        home.mkdir()
         shutil.copytree(KEY_PATH.parent / "src", root / "src")
         key = ensure_key(root / KEY_PATH.name)
         (root / "file.txt").write_text("red blue green")
@@ -90,24 +116,33 @@ async def test_cli(scorer: Scorer, tmp_path: Path) -> None:
                 ([], ["green"]),
                 (["file.txt", "-"], ["red blue green", "green"]),
             ]:
-                process = await asyncio.create_subprocess_exec(
-                    sys.executable,
-                    "-c",
-                    "import sys; from editlens.cli import main; main(); assert 'torch' not in sys.modules",
-                    "score",
-                    "--url",
-                    url,
-                    "--json",
-                    *files,
-                    env={**os.environ, "PYTHONPATH": str(root / "src")},
-                    cwd=root,
-                    stdin=asyncio.subprocess.PIPE,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
+                code, stdout, stderr = await run_cli(
+                    root, home, ["--url", url, "--json", *files]
                 )
-                stdout, stderr = await process.communicate(b"green")
-                assert process.returncode == 0 and not stderr
+                assert code == 0 and not stderr
                 assert json.loads(stdout) == asdict(explain(scorer.score(texts)))
+
+
+@pytest.mark.asyncio
+async def test_cli_for_another_account(scorer: Scorer, tmp_path: Path) -> None:
+    # Another account has its own checkout, a copied key in HOME and EDITLENS_URL.
+    with TemporaryDirectory(dir=tmp_path) as folder:
+        root = Path(folder)
+        home = root / "home"
+        home.mkdir()
+        shutil.copytree(KEY_PATH.parent / "src", root / "src")
+        key = ensure_key(root / "server-key")
+        async with TestServer(application(scorer, key)) as server:
+            url = str(server.make_url("/"))
+            code, _, stderr = await run_cli(root, home, [], url)
+            assert code == 1 and b"Missing key" in stderr
+            code, _, stderr = await run_cli(root, home, [])
+            assert code == 1 and b"EDITLENS_URL" in stderr
+
+            shutil.copy2(root / "server-key", home / KEY_PATH.name)
+            code, stdout, stderr = await run_cli(root, home, ["--json"], url)
+            assert code == 0 and not stderr
+            assert json.loads(stdout) == asdict(explain(scorer.score(["green"])))
 
 
 @pytest.mark.asyncio

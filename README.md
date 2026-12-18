@@ -1,58 +1,80 @@
 # EditLens server
 
-Estimate how much AI edited a text. One GPU node runs the model, and any node
-that shares this checkout on `/home` can use it. The model is
-[pangram/editlens_Llama-3.2-3B](https://huggingface.co/pangram/editlens_Llama-3.2-3B)
+Estimate how much AI edited a text. One GPU node runs the model, and other
+nodes, accounts and containers score texts over HTTP with a shared key. The
+model is [pangram/editlens_Llama-3.2-3B](https://huggingface.co/pangram/editlens_Llama-3.2-3B)
 (non-commercial use only).
 
 ## Score a text
 
-From any node, with the server running on `gpu-1` (192.0.2.1). Use the address,
-because some nodes and containers do not know the name `gpu-1`.
+Once per account, from any node:
+
+1. Clone this repository and install the client. This takes about 2 minutes.
+
+   ```tcsh
+   git clone <repository URL> ~/editlens-server
+   cd ~/editlens-server
+   scripts/setup.sh
+   ```
+
+2. Get the key. The server owner already has it in their checkout. Anyone else
+   asks the owner for the contents of `.editlens-key`, runs this, pastes the key
+   and presses Ctrl-D:
+
+   ```tcsh
+   sh -c 'umask 077; cat > ~/.editlens-key'
+   ```
+
+3. Find the server. This checks direct access and, if the firewall blocks it,
+   opens an SSH tunnel in tmux. Add the `setenv` line it prints to `~/.cshrc`
+   (`export EDITLENS_URL=...` in bash).
+
+   ```tcsh
+   scripts/connect.sh
+   ```
+
+Then score files, or pipe one text to stdin. Add `--json` for raw results.
 
 ```tcsh
-cd ~/editlens-server
-uv run editlens score --url http://192.0.2.1:8100 first.txt second.txt
+uv run editlens score first.txt second.txt
 ```
-
-You can also pipe one text to stdin. Add `--json` for raw results.
 
 **Read `http://192.0.2.1:8100/` before you use a score** (browser or `curl`). It
 explains the 0 (human) to 1 (fully AI) scale and its limits. A score is not
 proof of authorship, and Pangram published no decision threshold.
 
-## Start the server
+The examples assume the server on `gpu-1` (192.0.2.1), port 8100. Use the
+address, because some nodes and containers do not know the name `gpu-1`.
 
-Pick an idle GPU from `nvidia-smi`, then pass its index and a port:
+## Run the server
+
+Once per account:
+
+1. Accept the terms for [Llama 3.2 3B](https://huggingface.co/meta-llama/Llama-3.2-3B)
+   and [EditLens](https://huggingface.co/pangram/editlens_Llama-3.2-3B), and wait
+   for approval.
+2. Install, log in with a read token if needed, and download 6 GB:
+
+   ```tcsh
+   scripts/setup.sh --server
+   ```
+
+This needs Linux x86-64, glibc 2.28 and an NVIDIA driver for CUDA 12.4.
+
+To start, pick an idle GPU from `nvidia-smi`, then pass its index and a port:
 
 ```tcsh
 scripts/serve_tmux.sh 4 8100
 ```
 
 This runs the server in tmux, restarts it after a crash, and returns when it
-is ready. It survives logout but not a reboot. To see its output or stop it:
+is ready. It survives logout but not a reboot. The first start creates
+`.editlens-key`. To see its output or stop it:
 
 ```tcsh
 tmux attach -t editlens-8100
 tmux send-keys -t editlens-8100 C-c
 ```
-
-## First-time setup
-
-Once per account, not per node:
-
-1. Accept the terms for [Llama 3.2 3B](https://huggingface.co/meta-llama/Llama-3.2-3B)
-   and [EditLens](https://huggingface.co/pangram/editlens_Llama-3.2-3B), and wait
-   for approval.
-2. Install, log in with a read token, and download 6 GB:
-
-```tcsh
-uv sync --locked
-uv run hf auth login
-uv run editlens download
-```
-
-This needs Linux x86-64, glibc 2.28 and an NVIDIA driver for CUDA 12.4.
 
 ## HTTP API
 
@@ -84,33 +106,29 @@ scored request. It never logs the text or the key.
 ## Use it from a dev container
 
 A container on the default Docker network has neither this checkout nor the
-key. These steps also pass the `gpu-1` firewall, because they use SSH. The
-examples use `gpu-6` and the container user `vscode`.
+key, so use `curl`. The examples use `gpu-6` and the container user `vscode`.
 
-1. On `gpu-6`, outside the container, keep a tunnel open in tmux.
-   `172.17.0.1` is the host as seen from its containers.
-
-```tcsh
-tmux new -s editlens-tunnel
-ssh -N -L 172.17.0.1:8100:localhost:8100 192.0.2.1
-```
-
-2. On `gpu-6`, outside the container, copy the key in. Replace `CONTAINER` with
+1. On `gpu-6`, outside the container, copy the key in. Replace `CONTAINER` with
    the name from `docker ps`. Repeat this after you rebuild the container.
 
-```tcsh
-docker exec -i -u vscode CONTAINER sh -c 'umask 077; cat > ~/.editlens-key' < ~/editlens-server/.editlens-key
-```
+   ```tcsh
+   docker exec -i -u vscode CONTAINER sh -c 'umask 077; cat > ~/.editlens-key' < ~/.editlens-key
+   ```
 
-3. Inside the container, in bash, check the connection and score a file:
+   Use the key's actual path, such as the checkout's `.editlens-key`.
 
-```bash
-curl http://172.17.0.1:8100/health
-F=/workspace/README.md
-python3 -c 'import json,sys; print(json.dumps([open(sys.argv[1]).read()]))' $F | curl -sS -H @<(echo "Authorization: Bearer $(cat ~/.editlens-key)") -H 'Content-Type: application/json' --data-binary @- http://172.17.0.1:8100/score | python3 -m json.tool
-```
+2. Inside the container, in bash, check the connection and score a file:
 
-"Connection refused" means that the tunnel is closed.
+   ```bash
+   U=http://192.0.2.1:8100
+   curl $U/health
+   F=/workspace/README.md
+   python3 -c 'import json,sys; print(json.dumps([open(sys.argv[1]).read()]))' $F | curl -sS -H @<(echo "Authorization: Bearer $(cat ~/.editlens-key)") -H 'Content-Type: application/json' --data-binary @- $U/score | python3 -m json.tool
+   ```
+
+If `curl $U/health` fails, run `scripts/connect.sh 192.0.2.1 8100 172.17.0.1`
+on `gpu-6`, outside the container, and use `U=http://172.17.0.1:8100`.
+`172.17.0.1` is the host as seen from its containers.
 
 ## Precision
 
@@ -130,19 +148,21 @@ RTX 3090 with 400 upstream test texts, against Pangram's published scores:
 ## Troubleshooting
 
 - **"No route to host" or "Cannot score" from another node.** The firewall on
-  `gpu-1` blocks the port. Ask an admin to run these commands on `gpu-1`. The
-  second one keeps the rule after a reboot.
+  `gpu-1` blocks the port. `scripts/connect.sh` works around it with an SSH
+  tunnel. For a lasting fix, ask an admin to run these commands on `gpu-1`.
+  The second one keeps the rule after a reboot.
 
   ```tcsh
   sudo firewall-cmd --add-rich-rule='rule family="ipv4" source address="192.0.2.0/24" port port="8100" protocol="tcp" accept'
   sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.0.2.0/24" port port="8100" protocol="tcp" accept'
   ```
 
-  Without an admin, keep `ssh -N -L 8100:localhost:8100 192.0.2.1` open on your
-  node and use `--url http://localhost:8100`.
+- **"Tunnel not ready".** `connect.sh` needs SSH to the server node without a
+  password prompt. Check `ssh 192.0.2.1 true`.
+- **"Missing key" or HTTP 401.** Save the server's current key as
+  `~/.editlens-key` (step 2 above). A checkout's own `.editlens-key` wins over it.
 - **Download denied.** Check that both approvals belong to the account shown by
   `uv run hf auth whoami`.
-- **HTTP 401.** Use the same checkout and account as the server.
 - **HTTP 500.** Attach to tmux. The server prints the error type.
 - **"Newly initialized: score.weight" at startup.** This is expected. The server
   then loads the trained head and checks it.

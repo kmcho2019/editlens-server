@@ -10,7 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import MAX_CHARS, MAX_TEXTS
-from .key import KEY_PATH, ensure_key, read_key
+from .key import KEY_PATH, ensure_key, find_key
 from .results import Explained, Response
 
 
@@ -33,7 +33,9 @@ def read_texts(files: list[str]) -> list[str]:
     return texts
 
 
-async def score(url: str, texts: list[str]) -> Response:
+async def score(url: str | None, texts: list[str]) -> Response:
+    if not url:
+        raise SystemExit("Pass --url or set EDITLENS_URL.")
     from aiohttp import ClientError, ClientSession
 
     async with ClientSession() as session:
@@ -41,7 +43,7 @@ async def score(url: str, texts: list[str]) -> Response:
             async with session.post(
                 url.rstrip("/") + "/score",
                 headers={
-                    "Authorization": f"Bearer {read_key(KEY_PATH)}",
+                    "Authorization": f"Bearer {find_key()}",
                     "Content-Type": "application/json",
                 },
                 data=json.dumps(texts, ensure_ascii=False).encode("utf-8"),
@@ -71,7 +73,9 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("download", help="Cache both pinned checkpoints")
     client = commands.add_parser("score", help="Score UTF-8 files or stdin")
-    client.add_argument("--url", required=True)
+    client.add_argument(
+        "--url", default=os.environ.get("EDITLENS_URL"), help="Default: $EDITLENS_URL"
+    )
     client.add_argument("--json", action="store_true", help="Print raw results")
     client.add_argument("files", nargs="*", metavar="FILE")
     serve = commands.add_parser("serve", help="Serve scores on the current node")
