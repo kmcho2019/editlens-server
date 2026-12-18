@@ -9,10 +9,11 @@ model is [pangram/editlens_Llama-3.2-3B](https://huggingface.co/pangram/editlens
 
 Once per account, from any node:
 
-1. Clone this repository and install the client. This takes about 2 minutes.
+1. Clone this private repository (ask the owner for access) and install the
+   client. This takes about 2 minutes.
 
    ```tcsh
-   git clone <repository URL> ~/editlens-server
+   git clone https://github.com/kmcho2019/editlens-server ~/editlens-server
    cd ~/editlens-server
    scripts/setup.sh
    ```
