@@ -77,7 +77,8 @@ scripts/serve_tmux.sh 4 8100
 
 This runs the server in tmux, restarts it after a crash, and returns when it
 is ready. It survives logout but not a reboot. The first start creates
-`.editlens-key`.
+`.editlens-key`. When you move the server to a new checkout, copy the old
+`.editlens-key` into it first, so that keys already given out keep working.
 
 The server listens only on `127.0.0.1`. Other nodes then reach it through the
 SSH tunnel that `connect.sh` opens, which also encrypts the traffic. On a
