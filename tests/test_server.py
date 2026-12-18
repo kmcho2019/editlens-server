@@ -33,6 +33,19 @@ def test_publish_once(tmp_path: Path) -> None:
             read_key(path)
 
 
+def test_pasted_key(tmp_path: Path) -> None:
+    path = tmp_path / KEY_PATH.name
+    key = "0123456789abcdef" * 4
+    for text, valid in [(key + "\n", True), (key + "\n\n", False), (key + " ", False)]:
+        path.write_text(text)
+        path.chmod(0o600)
+        if valid:
+            assert read_key(path) == key
+        else:
+            with pytest.raises(SystemExit, match="Invalid"):
+                read_key(path)
+
+
 @pytest.mark.asyncio
 async def test_auth_and_limits(
     scorer: Scorer, tmp_path: Path, caplog: pytest.LogCaptureFixture

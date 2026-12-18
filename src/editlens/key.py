@@ -21,7 +21,8 @@ def read_key(path: Path) -> str:
         ) from None
     if not S_ISREG(info.st_mode) or S_IMODE(info.st_mode) != 0o600:
         raise SystemExit("Expected .editlens-key to be a regular mode-0600 file.")
-    key = path.read_text(encoding="ascii")
+    # A key pasted into a terminal ends with a newline.
+    key = path.read_text(encoding="ascii").removesuffix("\n")
     if not re.fullmatch("[0-9a-f]{64}", key):
         raise SystemExit("Invalid .editlens-key.")
     return key
