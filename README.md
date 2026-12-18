@@ -26,12 +26,12 @@ Once per account, from any node:
    sh -c 'umask 077; cat > ~/.editlens-key'
    ```
 
-3. Find the server. This checks direct access and, if the firewall blocks it,
-   opens an SSH tunnel in tmux. Add the `setenv` line it prints to `~/.cshrc`
+3. Find the server. This checks direct access and, if that fails, opens an
+   SSH tunnel in tmux. Add the `setenv` line it prints to `~/.cshrc`
    (`export EDITLENS_URL=...` in bash).
 
    ```tcsh
-   scripts/connect.sh
+   scripts/connect.sh 192.0.2.1
    ```
 
 Then score files, or pipe one text to stdin. Add `--json` for raw results.
@@ -70,7 +70,17 @@ scripts/serve_tmux.sh 4 8100
 
 This runs the server in tmux, restarts it after a crash, and returns when it
 is ready. It survives logout but not a reboot. The first start creates
-`.editlens-key`. To see its output or stop it:
+`.editlens-key`.
+
+The server listens only on `127.0.0.1`. Other nodes then reach it through the
+SSH tunnel that `connect.sh` opens, which also encrypts the traffic. On a
+trusted network, accept direct plain-HTTP connections instead:
+
+```tcsh
+env EDITLENS_HOST=0.0.0.0 scripts/serve_tmux.sh 4 8100
+```
+
+To see its output or stop it:
 
 ```tcsh
 tmux attach -t editlens-8100
@@ -148,10 +158,12 @@ RTX 3090 with 400 upstream test texts, against Pangram's published scores:
 
 ## Troubleshooting
 
-- **"No route to host" or "Cannot score" from another node.** The firewall on
-  `gpu-1` blocks the port. `scripts/connect.sh` works around it with an SSH
-  tunnel. For a lasting fix, ask an admin to run these commands on `gpu-1`.
-  The second one keeps the rule after a reboot.
+- **"No route to host" or "Cannot score" from another node.** The server
+  listens only on `127.0.0.1`, or a firewall blocks the port. `connect.sh` works
+  around both with an SSH tunnel. For direct access, start the server with
+  `EDITLENS_HOST=0.0.0.0` and, if a firewall blocks the port, ask an admin to
+  run these commands on the server node. The second keeps the rule after a
+  reboot.
 
   ```tcsh
   sudo firewall-cmd --add-rich-rule='rule family="ipv4" source address="192.0.2.0/24" port port="8100" protocol="tcp" accept'

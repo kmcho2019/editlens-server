@@ -80,6 +80,11 @@ def main() -> None:
     client.add_argument("files", nargs="*", metavar="FILE")
     serve = commands.add_parser("serve", help="Serve scores on the current node")
     serve.add_argument("--port", type=int, required=True)
+    serve.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Address to listen on. Use 0.0.0.0 only on a trusted network",
+    )
     serve.add_argument("--precision", choices=["nf4", "bf16"], default="nf4")
     bench = commands.add_parser("bench", help="Compare NF4 and merged BF16")
     for subparser in (serve, bench):
@@ -133,4 +138,4 @@ def main() -> None:
     scorer = load(base, adapter, Precision(args.precision), device)
     app = application(scorer, ensure_key(KEY_PATH))
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    web.run_app(app, host="0.0.0.0", port=args.port, access_log=None)
+    web.run_app(app, host=args.host, port=args.port, access_log=None)

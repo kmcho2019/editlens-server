@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# Check that this node reaches the server. If the firewall blocks it, forward
-# the port over SSH in tmux and reconnect when the tunnel drops.
-# Usage: scripts/connect.sh [HOST [PORT [BIND]]]
+# Check that this node reaches the server. If a firewall blocks it, or the
+# server listens only on 127.0.0.1, forward the port over SSH in tmux and
+# reconnect when the tunnel drops.
+# Usage: scripts/connect.sh HOST [PORT [BIND]]
 # Use BIND 172.17.0.1 to make the tunnel reachable from Docker containers.
 set -euo pipefail
-host=${1:-192.0.2.1}
+usage="Usage: scripts/connect.sh HOST [PORT [BIND]]"
+host=${1:?$usage}
 port=${2:-8100}
 bind=${3:-127.0.0.1}
+# These values are pasted into a tmux shell command, so accept only safe forms.
+[[ $host =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && $port =~ ^[0-9]+$ && $bind =~ ^[0-9.]+$ ]] || {
+    echo "Expected a host name or address, a port and an IPv4 bind address." >&2
+    exit 1
+}
 session=editlens-tunnel-$port
 
 if curl -sf -o /dev/null --max-time 5 "http://$host:$port/health"; then
