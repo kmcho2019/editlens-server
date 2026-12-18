@@ -147,11 +147,13 @@ RTX 3090 with 400 upstream test texts, against Pangram's published scores:
 - **"Newly initialized: score.weight" at startup.** This is expected. The server
   then loads the trained head and checks it.
 
-## Attribution
+## License and attribution
 
 Preprocessing, the normalized head and scoring are adapted from
 [EditLens at 05a588f](https://github.com/pangramlabs/EditLens/tree/05a588f15d792330ccaf91be8ee4fdb54ce26835)
 by Katherine Thai, Bradley Emi, Elyas Masrour and Mohit Iyyer
-([paper](https://arxiv.org/abs/2510.03154)), under
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The same
-license applies here. The Meta Llama license also applies to the base model.
+([paper](https://arxiv.org/abs/2510.03154)). Those two files,
+`preprocess.py` and `model.py`, stay under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). All other
+files are under the MIT License. See [LICENSE](LICENSE). The model weights keep
+their own non-commercial and Meta Llama terms.

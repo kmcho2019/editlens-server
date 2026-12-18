@@ -1,4 +1,8 @@
-"""Load a local EditLens adapter and score token-budgeted batches."""
+"""Load a local EditLens adapter and score token-budgeted batches.
+
+The normalized head and score are adapted from Pangram Labs EditLens
+(CC BY-NC-SA 4.0). See LICENSE.
+"""
 
 from collections.abc import Iterator
 from dataclasses import dataclass
