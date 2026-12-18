@@ -1,7 +1,7 @@
 [project]
 name = "editlens"
 version = "0.1.0"
-description = "Run the Pangram EditLens Llama classifier on one GPU"
+description = "Unofficial EditLens classifier server"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "accelerate==1.12.0",

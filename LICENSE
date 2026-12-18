@@ -6,10 +6,10 @@ Adapted files
 
 These files adapt code from EditLens at commit 05a588f
 (https://github.com/pangramlabs/EditLens/tree/05a588f15d792330ccaf91be8ee4fdb54ce26835)
-by Katherine Thai, Bradley Emi, Elyas Masrour and Mohit Iyyer. They were
-changed and remain under the Creative Commons Attribution-NonCommercial-
-ShareAlike 4.0 International License
-(https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode):
+by Katherine Thai, Bradley Emi, Elyas Masrour and Mohit Iyyer, which its
+README licenses under CC BY-NC-SA 4.0. They were changed and remain under
+the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+License (https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode):
 
   src/editlens/preprocess.py   text cleaning and word counts
   src/editlens/model.py        normalized classification head and score

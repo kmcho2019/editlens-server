@@ -1,16 +1,25 @@
-# EditLens server
+# editlens-server
 
-Estimate how much AI edited a text. One GPU node runs the model, and other
-nodes, accounts and containers score texts over HTTP with a shared key. The
-model is [pangram/editlens_Llama-3.2-3B](https://huggingface.co/pangram/editlens_Llama-3.2-3B)
+A personal project that makes the
+[EditLens](https://github.com/pangramlabs/EditLens) model easy to run on a
+shared GPU cluster. It estimates how much AI edited a text. One GPU node runs
+the model, and other nodes, accounts and containers score texts over HTTP
+with a shared key. The model is
+[pangram/editlens_Llama-3.2-3B](https://huggingface.co/pangram/editlens_Llama-3.2-3B)
 (non-commercial use only).
+
+This is an unofficial project. It is not affiliated with or endorsed by
+Pangram Labs, and it does not include the model weights.
+
+The examples use a server node named `gpu-1` at `192.0.2.1`, port 8100, and a
+client node `gpu-6`. Replace them with your own. Use the address rather than
+the name, because some nodes and containers cannot resolve node names.
 
 ## Score a text
 
 Once per account, from any node:
 
-1. Clone this private repository (ask the owner for access) and install the
-   client. This takes about 2 minutes.
+1. Clone this repository and install the client. This takes about 2 minutes.
 
    ```tcsh
    git clone https://github.com/kmcho2019/editlens-server ~/editlens-server
@@ -18,8 +27,8 @@ Once per account, from any node:
    scripts/setup.sh
    ```
 
-2. Get the key. The server owner already has it in their checkout. Anyone else
-   asks the owner for the contents of `.editlens-key`, runs this, pastes the key
+2. Get the key. Whoever runs the server has it in their checkout. Anyone else
+   asks them for the contents of `.editlens-key`, runs this, pastes the key
    and presses Ctrl-D:
 
    ```tcsh
@@ -42,10 +51,8 @@ uv run editlens score first.txt second.txt
 
 **Read `http://192.0.2.1:8100/` before you use a score** (browser or `curl`). It
 explains the 0 (human) to 1 (fully AI) scale and its limits. A score is not
-proof of authorship, and Pangram published no decision threshold.
-
-The examples assume the server on `gpu-1` (192.0.2.1), port 8100. Use the
-address, because some nodes and containers do not know the name `gpu-1`.
+proof of authorship. Do not use it alone to accuse or penalize anyone. Pangram
+published no decision threshold, and this project sets none.
 
 ## Run the server
 
@@ -185,7 +192,8 @@ RTX 3090 with 400 upstream test texts, against Pangram's published scores:
 Preprocessing, the normalized head and scoring are adapted from
 [EditLens at 05a588f](https://github.com/pangramlabs/EditLens/tree/05a588f15d792330ccaf91be8ee4fdb54ce26835)
 by Katherine Thai, Bradley Emi, Elyas Masrour and Mohit Iyyer
-([paper](https://arxiv.org/abs/2510.03154)). Those two files,
+([paper](https://arxiv.org/abs/2510.03154)), which its README licenses under
+CC BY-NC-SA 4.0. Those two files,
 `preprocess.py` and `model.py`, stay under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). All other
 files are under the MIT License. See [LICENSE](LICENSE). The model weights keep
