@@ -11,7 +11,9 @@ if ! command -v uv >/dev/null; then
 fi
 uv sync --locked
 if [[ ${1:-} == --server ]]; then
-    uv run hf auth whoami >/dev/null 2>&1 || uv run hf auth login
+    # hf auth whoami exits 0 even when logged out, so look for a token instead.
+    uv run python -c 'import huggingface_hub, sys; sys.exit(huggingface_hub.get_token() is None)' ||
+        uv run hf auth login
     uv run editlens download
 fi
 echo "Setup done."
