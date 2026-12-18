@@ -17,7 +17,7 @@ bind=${3:-127.0.0.1}
 session=editlens-tunnel-$port
 
 if curl -sf -o /dev/null --max-time 5 "http://$host:$port/health"; then
-    echo "Direct access works. Use: setenv EDITLENS_URL http://$host:$port"
+    echo "Server URL: http://$host:$port"
     exit 0
 fi
 
@@ -31,10 +31,10 @@ tmux has-session -t "$session" 2>/dev/null || tmux new-session -d -s "$session" 
     done"
 for _ in {1..15}; do
     if curl -sf -o /dev/null --max-time 5 "http://$bind:$port/health"; then
-        echo "Tunnel ready. Use: setenv EDITLENS_URL http://$bind:$port"
+        echo "Server URL: http://$bind:$port (through the tunnel)"
         exit 0
     fi
     sleep 2
 done
-echo "Tunnel not ready. Check: tmux attach -t $session" >&2
+echo "Tunnel not ready. Run tmux attach -t $session to see why." >&2
 exit 1
